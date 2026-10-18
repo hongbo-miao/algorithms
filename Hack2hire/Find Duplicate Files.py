@@ -1,3 +1,5 @@
+# https://www.hack2hire.com/question-bank/companies/anthropic/coding-questions/6934db5e5f306485cc5f08b9/practice?questionId=6934db665f306485cc5f08ba
+
 import hashlib
 from io import BytesIO
 
