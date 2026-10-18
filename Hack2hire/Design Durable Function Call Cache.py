@@ -1,8 +1,7 @@
 # https://www.hack2hire.com/question-bank/companies/anthropic/coding-questions/6a2db6215117d1b543565e12/practice?questionId=6a2db7bc5117d1b543565e24
 
-
-from collections import OrderedDict
 import json
+from collections import OrderedDict
 
 
 class LRUCache:
@@ -42,7 +41,37 @@ class FunctionCallCache:
 
     def create_cache_key(self, func_name, args, kwargs):
         # TODO: Implement create_cache_key logic.
-        pass
+        # 
+        # Serialize positional args to a compact, deterministic JSON string.
+        #
+        # separators=(item_separator, key_separator) controls the punctuation
+        # json.dumps puts between elements:
+        #   - 1st value: goes between items (list elements, or dict pairs)
+        #   - 2nd value: goes between a dict key and its value
+        #
+        # Default is (", ", ": "), which adds a space after each:
+        #   json.dumps(["a", "b"])                          -> '["a", "b"]'
+        #   json.dumps({"x": 1, "y": 2})                    -> '{"x": 1, "y": 2}'
+        #
+        # With separators=(",", ":"), the spaces are removed:
+        #   json.dumps(["a", "b"], separators=(",", ":"))       -> '["a","b"]'
+        #   json.dumps({"x": 1, "y": 2}, separators=(",", ":")) -> '{"x":1,"y":2}'
+        #
+        # Either format works as a cache key. The compact one is just shorter,
+        # and test3's substring check (a","b) is written against it.
+        args_json = json.dumps(args, sort_keys=True, separators=(",", ":"))
+
+        # Serialize keyword args the same way. sort_keys=True sorts dict keys
+        # (including nested dicts), so argument order doesn't matter.
+        #   kwargs = {"page": 1, "limit": 10}  -> '{"limit":10,"page":1}'
+        #   kwargs = {"limit": 10, "page": 1}  -> '{"limit":10,"page":1}'  (same)
+        kwargs_json = json.dumps(kwargs, sort_keys=True, separators=(",", ":"))
+
+        # Combine into a hashable tuple. Including func_name keeps different
+        # functions called with identical arguments from sharing a cache entry.
+        #   search("book", page=1, limit=10)
+        #   -> ("search", '["book"]', '{"limit":10,"page":1}')
+        return (func_name, args_json, kwargs_json)
 
     def call_func(self, func, *args, **kwargs):
         key = self.create_cache_key(func.__name__, list(args), kwargs)
@@ -169,9 +198,9 @@ def test3():
 
     print(calls["join_words_func_cache_miss_count"])  # Expected: 4
     print(len(keys))  # Expected: 2
-    print("a\",\"b" not in keys[0][1])  # Expected: True
-    print("c\",\"d" in keys[0][1])  # Expected: True
-    print("b\",\"a" in keys[1][1])  # Expected: True
+    print('a","b' not in keys[0][1])  # Expected: True
+    print('c","d' in keys[0][1])  # Expected: True
+    print('b","a' in keys[1][1])  # Expected: True
 
 
 if __name__ == "__main__":
