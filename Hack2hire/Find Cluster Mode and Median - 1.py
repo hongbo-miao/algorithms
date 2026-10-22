@@ -40,6 +40,7 @@ class Worker:
 
     def aggregateCount(self) -> int:
         """Worker 0 sums counts received from all k workers."""
+        # Receives signals from all k workers (Worker 0 to k-1) -> waits for k 'DONE' signals
         records = self._collect_messages(expected_done_count=self.k)
         return sum(row[0] for row in records)
     # <<< ADDED
@@ -97,14 +98,18 @@ class Cluster:
 
     def kthSmallest(self, rank: int) -> int:
         """Binary search value range to find smallest x where count(<= x) >= rank + 1."""
-        lo, hi = -(10**9), 10**9
-        while lo < hi:
-            mid = (lo + hi) // 2
-            if self.countLessEqual(mid) >= rank + 1:
-                hi = mid
+        l = -(10**9)
+        r = 10**9
+
+        while l < r:
+            m = (l + r) // 2
+            if self.countLessEqual(m) < rank + 1:
+                l = m + 1
             else:
-                lo = mid + 1
-        return lo
+                r = m
+
+        # End condition: l == r
+        return l
     # <<< ADDED
 
     def findMedian(self) -> float:
