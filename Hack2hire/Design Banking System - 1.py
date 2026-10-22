@@ -4,38 +4,38 @@ from typing import List
 
 class BankingSystem:
     def __init__(self):
-        self.accounts = {}  # accountId -> balance
-        self.spent = {}  # accountId -> total outgoing
+        self.balance = {}  # accountId -> balance
+        self.spent = {}  # accountId -> total outgoing                      # NEW
 
     def createAccount(self, timestamp: int, accountId: str) -> bool:
-        if accountId in self.accounts:
+        if accountId in self.balance:
             return False
-        self.accounts[accountId] = 0
-        self.spent[accountId] = 0
+        self.balance[accountId] = 0
+        self.spent[accountId] = 0  # NEW
         return True
 
     def deposit(self, timestamp: int, accountId: str, amount: int) -> int:
-        if accountId not in self.accounts:
+        if accountId not in self.balance:
             return -1
-        self.accounts[accountId] += amount
-        return self.accounts[accountId]
+        self.balance[accountId] += amount
+        return self.balance[accountId]
 
     def transfer(
         self, timestamp: int, sourceAccountId: str, targetAccountId: str, amount: int
     ) -> int:
         if (
             sourceAccountId == targetAccountId
-            or sourceAccountId not in self.accounts
-            or targetAccountId not in self.accounts
-            or self.accounts[sourceAccountId] < amount
+            or sourceAccountId not in self.balance
+            or targetAccountId not in self.balance
+            or self.balance[sourceAccountId] < amount
         ):
             return -1
 
-        self.accounts[sourceAccountId] -= amount
-        self.accounts[targetAccountId] += amount
-        self.spent[sourceAccountId] += amount
-        return self.accounts[sourceAccountId]
+        self.balance[sourceAccountId] -= amount
+        self.balance[targetAccountId] += amount
+        self.spent[sourceAccountId] += amount  # NEW
+        return self.balance[sourceAccountId]
 
-    def topSpenders(self, timestamp: int, n: int) -> List[str]:
+    def topSpenders(self, timestamp: int, n: int) -> List[str]:  # NEW
         ranked = sorted(self.spent.items(), key=lambda kv: (-kv[1], kv[0]))
         return [f"{accountId}({total})" for accountId, total in ranked[:n]]
