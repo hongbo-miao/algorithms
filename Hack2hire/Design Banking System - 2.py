@@ -66,7 +66,7 @@ class BankingSystem:
         self.payments[paymentId] = [
             accountId,
             timestamp + DAY_MS,
-            amount * 0.02,
+            amount * 2 // 100,
             False,
         ]
         return paymentId
