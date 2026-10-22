@@ -1,3 +1,8 @@
+# https://www.hack2hire.com/question-bank/companies/anthropic/coding-questions/6935ba711553144e303f6769/practice?questionId=6935ba921553144e303f676a
+
+from collections import Counter
+
+
 class Worker:
     def __init__(self, workerId, k, localData, cluster):
         self.workerId = workerId
@@ -15,62 +20,61 @@ class Worker:
     def receive(self):
         return self.cluster.receive(self.workerId)
 
-    # --- TODO: Begin ---
-    # Read messages until `expectedDone` DONE signals arrive.
-    # Returns the (value, count) pairs received along the way.
-    def _collect(self, expectedDone):
-        pairs, done = [], 0
-        while done < expectedDone:
+    # >>> ADDED
+    def _collect_messages(self, expected_done_count: int):
+        """Reads mailbox until `expected_done_count` DONE messages arrive."""
+        records, done_received = [], 0
+        while done_received < expected_done_count:
             msg = self.receive()
             if msg.startswith("DATA"):
-                _, value, count = msg.split()
-                pairs.append((int(value), int(count)))
+                records.append([int(x) for x in msg.split()[1:]])
             elif msg == "DONE":
-                done += 1
-        return pairs
+                done_received += 1
+        return records
 
-    # Highest count wins; ties go to the smaller value.
     @staticmethod
-    def _best(pairs):
-        # lambda p: (-p[1], p[0]) takes one pair p and returns (-count, value).
-        # The minus sign flips the count so that bigger counts become smaller numbers.
-        # The key (-count, value) means “highest count first, then smallest value”, and min simply picks the best one under that rule.
-        return min(pairs, key=lambda p: (-p[1], p[0]))
+    def _pick_best_candidate(candidate_pairs):
+        """Highest count wins; ties broken by smaller value."""
+        # (count, -value): higher count wins; for equal counts, smaller value yields larger -value
+        return max(candidate_pairs, key=lambda pair: (pair[1], -pair[0]))
 
-    # Step 1: count the local shard and send each (value, count) to its owner.
     def scatterFreq(self):
-        freq = {}
-        for v in self.localData:
-            freq[v] = freq.get(v, 0) + 1
+        """Step 1: Count local frequencies and route each (value, count) to its modulo owner."""
+        local_counts = Counter(self.localData)
+        for val, count in local_counts.items():
+            owner_id = val % self.k
+            self.sendAsyncMessage(owner_id, f"DATA {val} {count}")
 
-        for value, count in freq.items():
-            self.sendAsyncMessage(value % self.k, f"DATA {value} {count}")
+        for target_id in range(self.k):
+            self.sendAsyncMessage(target_id, "DONE")
 
-        # Tell every worker (including self) that we're finished sending.
-        for target in range(self.k):
-            self.sendAsyncMessage(target, "DONE")
-
-    # Step 2: sum counts for the values this worker owns, return the local mode.
     def aggregateFreq(self):
-        owned = {}
-        for value, count in self._collect(self.k):  # one DONE from each worker
-            owned[value] = owned.get(value, 0) + count
-        return self._best(list(owned.items())) if owned else None
+        """Step 2: Sum counts for values assigned to this worker, returning local mode."""
+        owned_totals = Counter()
+        # Receives signals from all k workers (Worker 0 to k-1) -> waits for k 'DONE' signals
+        records = self._collect_messages(expected_done_count=self.k)
+        for row in records:
+            val, count = row[0], row[1]
+            owned_totals[val] += count
 
-    # Step 3a: workers 1..k-1 send their local mode to worker 0.
-    def reportLocal(self, localMode):
-        if localMode is not None:
-            self.sendAsyncMessage(0, f"DATA {localMode[0]} {localMode[1]}")
+        return self._pick_best_candidate(owned_totals.items()) if owned_totals else None
+
+    def reportLocal(self, local_mode):
+        """Step 3a: Non-zero workers forward their local mode candidate to Worker 0."""
+        if local_mode is not None:
+            self.sendAsyncMessage(0, f"DATA {local_mode[0]} {local_mode[1]}")
         self.sendAsyncMessage(0, "DONE")
 
-    # Step 3b: worker 0 combines all local modes into the global mode.
-    def gatherGlobal(self, myLocalMode):
-        candidates = self._collect(self.k - 1)  # one DONE from each other worker
-        if myLocalMode is not None:
-            candidates.append(myLocalMode)
-        return self._best(candidates)[0] if candidates else None
+    def gatherGlobal(self, my_local_mode):
+        """Step 3b: Worker 0 aggregates all candidates to determine the global mode."""
+        # Excluding Worker 0 itself, the remaining k - 1 workers send 'DONE' -> waits for k - 1 'DONE' signals
+        records = self._collect_messages(expected_done_count=self.k - 1)
+        candidates = [tuple(row) for row in records]
+        if my_local_mode is not None:
+            candidates.append(my_local_mode)
 
-    # --- TODO: End ---
+        return self._pick_best_candidate(candidates)[0] if candidates else None
+    # <<< ADDED
 
 
 class Cluster:
@@ -116,19 +120,21 @@ class Cluster:
         return ""
 
     def findMode(self):
-        # TODO: Implement findMode logic.
-        # 1. Every worker scatters its local counts to the value owners.
+        # >>> ADDED
+        # 1. Scatter: Every worker routes local counts to designated value owners
         for w in self.workers:
             w.scatterFreq()
 
-        # 2. Every worker aggregates the counts for the values it owns.
-        localModes = [w.aggregateFreq() for w in self.workers]
+        # 2. Aggregate: Each worker sums counts for its owned values and picks its local mode
+        local_modes = [w.aggregateFreq() for w in self.workers]
 
-        # 3. Workers 1..k-1 report to worker 0, which picks the global mode.
+        # 3. Gather: Workers 1..k-1 report local modes to Worker 0
         for i in range(1, self.k):
-            self.workers[i].reportLocal(localModes[i])
+            self.workers[i].reportLocal(local_modes[i])
 
-        return self.workers[0].gatherGlobal(localModes[0])
+        # Worker 0 picks the global winner
+        return self.workers[0].gatherGlobal(local_modes[0])
+        # <<< ADDED
 
     @staticmethod
     def main():
