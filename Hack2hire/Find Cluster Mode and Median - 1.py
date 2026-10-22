@@ -21,16 +21,16 @@ class Worker:
         return self.cluster.receive(self.workerId)
 
     # >>> ADDED
-    def _collect_messages(self, expected_done_count: int):
+    def _collect_messages(self, expected_done_count: int) -> List[int]:
         """Reads mailbox until `expected_done_count` DONE messages arrive."""
-        records, done_received = [], 0
+        counts, done_received = [], 0
         while done_received < expected_done_count:
             msg = self.receive()
             if msg.startswith("DATA"):
-                records.append([int(x) for x in msg.split()[1:]])
+                counts.append(int(msg.split()[1]))
             elif msg == "DONE":
                 done_received += 1
-        return records
+        return counts
 
     def sendCount(self, pivot: int):
         """Counts local values <= pivot and sends the count to Worker 0."""
@@ -41,8 +41,8 @@ class Worker:
     def aggregateCount(self) -> int:
         """Worker 0 sums counts received from all k workers."""
         # Receives signals from all k workers (Worker 0 to k-1) -> waits for k 'DONE' signals
-        records = self._collect_messages(expected_done_count=self.k)
-        return sum(row[0] for row in records)
+        counts = self._collect_messages(expected_done_count=self.k)
+        return sum(counts)
     # <<< ADDED
 
 
