@@ -18,7 +18,7 @@ class Solution:
             days.append(q)
             nodes = q.copy()
             q = []
-            
+
             # Cells infected recoveryDays ago recover before today's spread
             if step >= recoveryDays:
                 for i, j in days[step - recoveryDays]:
@@ -40,7 +40,7 @@ class Solution:
             # Mark after the whole day so spread stays simultaneous
             for x, y in q:
                 grid[x][y] = 1
-            step += 1
+            if q:
+                step += 1
 
-        # Last infection happened on day step - 1, and it recovers recoveryDays later
-        return step - 1 + recoveryDays
+        return step + recoveryDays
