@@ -10,6 +10,8 @@ class Solution:
 
         step = 0
         q = [(i, j) for i in range(m) for j in range(n) if grid[i][j] == 1]
+        if not q:
+            return 0
 
         while q:
             nodes = q.copy()
@@ -22,9 +24,11 @@ class Solution:
                         count[x][y] += 1
                         if count[x][y] == threshold:
                             q.append((x, y))
-            # Mark after the whole level so spread stays simultaneous
+
+            # Mark after the whole day so spread stays simultaneous
             for x, y in q:
                 grid[x][y] = 1
             if q:
                 step += 1
+
         return step
