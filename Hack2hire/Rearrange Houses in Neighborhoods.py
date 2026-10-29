@@ -5,7 +5,7 @@ from typing import List
 
 class Solution:
     """
-    Approach:
+    Greedy pproach:
     1. Count how often each number appears across the whole grid.
     2. Build one sequence: most frequent number first, repeated `count` times.
     Ties go by smaller value.
