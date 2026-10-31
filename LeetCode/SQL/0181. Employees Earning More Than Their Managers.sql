@@ -40,8 +40,8 @@
 -- +----------+
 -- Explanation: Joe is the only employee who earns more than his manager.
 
-SELECT a.Name AS 'Employee'
-FROM Employee AS a,
-     Employee AS b
-WHERE a.ManagerId = b.Id
-  AND a.Salary > b.Salary;
+select a.Name as 'Employee'
+from Employee as a,
+    Employee as b
+where a.ManagerId = b.Id
+    and a.Salary > b.Salary;
