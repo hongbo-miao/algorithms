@@ -57,6 +57,14 @@ class ToDoList:
         """Fail every child of taskId, then recursively fail their children."""
         for child_id in self.tasks[taskId].children:
             child = self.tasks[child_id]
-            if child.status != "FAILED":  # already failed: nothing more to do (handles diamonds)
-                child.status = "FAILED"
-                self._fail_children(child_id)  # recurse into the child's own children
+            
+            # Skip children that are already FAILED.
+            # In a diamond (A -> B -> D and A -> C -> D), D is reached twice:
+            # once via B and once via C. The first visit marks D FAILED and
+            # fails everything below it. On the second visit D is already
+            # FAILED, so we stop here instead of repeating all that work.
+            if child.status == "FAILED":
+                continue
+
+            child.status = "FAILED"
+            self._fail_children(child_id)  # now fail this child's own children
