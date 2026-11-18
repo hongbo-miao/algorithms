@@ -12,7 +12,6 @@ class Task:
     parents: List[str] = field(default_factory=list)   # tasks this one depends on
     children: List[str] = field(default_factory=list)  # tasks that depend on this one
 
-
 class ToDoList:
     def __init__(self):
         self.tasks = {}  # taskId -> Task
@@ -21,9 +20,7 @@ class ToDoList:
         # If any parent hasn't succeeded yet, the task starts out BLOCKED
         if any(self.tasks[p].status != "SUCCEEDED" for p in dependencies):
             status = "BLOCKED"
-
         self.tasks[taskId] = Task(taskId, description, status, dependencies)
-
         # Register this task as a child of each of its parents
         for p in dependencies:
             self.tasks[p].children.append(taskId)
@@ -33,13 +30,11 @@ class ToDoList:
         if t is None:
             return []
         return [t.id, t.description, t.status, *t.parents]
-
+    
     def updateStatus(self, taskId: str, newStatus: str) -> None:
         if taskId not in self.tasks:
             return
-
         self.tasks[taskId].status = newStatus
-
         if newStatus == "SUCCEEDED":
             self._unblock_children(taskId)
         elif newStatus == "FAILED":
@@ -52,7 +47,7 @@ class ToDoList:
             all_parents_done = all(self.tasks[p].status == "SUCCEEDED" for p in child.parents)
             if child.status == "BLOCKED" and all_parents_done:
                 child.status = "READY"
-
+                
     def _fail_children(self, taskId: str) -> None:
         """Fail every child of taskId, then recursively fail their children."""
         for child_id in self.tasks[taskId].children:
@@ -65,6 +60,5 @@ class ToDoList:
             # FAILED, so we stop here instead of repeating all that work.
             if child.status == "FAILED":
                 continue
-
             child.status = "FAILED"
             self._fail_children(child_id)  # now fail this child's own children

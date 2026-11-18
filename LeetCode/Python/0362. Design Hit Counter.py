@@ -62,7 +62,7 @@ class HitCounter:
 class HitCounter:
     def __init__(self):
         self.total_hits = 0
-        self.hits = deque()
+        self.hits = deque()  # [(timestamp, count)]
 
     # Time O(1)
     def hit(self, timestamp: int) -> None:
