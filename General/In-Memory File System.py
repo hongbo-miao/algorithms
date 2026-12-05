@@ -1,35 +1,20 @@
-from dataclasses import dataclass, field
-
-
 # Tree node: a file (no children) or a directory (children: name -> Node)
-@dataclass
+
+
 class Node:
-    is_file: bool = False
-    children: dict = field(default_factory=dict)
+    def __init__(self, is_file=False):
+        self.is_file = is_file
+        self.children = {}  # new dict per node, never share a default {}
 
 
 class InMemoryUnixFileSystem:
     def __init__(self):
         self.root = Node()
-        self.cwd = []  # [] means "/" (needed for Part 3)
 
     # ---------- helpers ----------
-
     def _parts(self, path: str) -> list:
-        """Turn a path into clean parts: handles '//', trailing '/', '.', '..'."""
-        if not path:
-            raise ValueError("empty path")
-        # Absolute path starts at root; relative path starts at cwd
-        parts = [] if path.startswith("/") else list(self.cwd)
-        for p in path.split("/"):
-            if p == "" or p == ".":
-                continue
-            if p == "..":
-                if parts:
-                    parts.pop()
-            else:
-                parts.append(p)
-        return parts
+        """Split a path into names, dropping empties: '/a//b/' -> ['a', 'b']."""
+        return [p for p in path.split("/") if p]
 
     def _find(self, parts: list):
         """Return the node at parts, or None if it doesn't exist."""
@@ -48,7 +33,6 @@ class InMemoryUnixFileSystem:
         return parent
 
     # ---------- Part 1 ----------
-
     def touch(self, path: str) -> None:
         """Create an empty file. Do nothing if the file already exists."""
         parts = self._parts(path)
@@ -67,11 +51,12 @@ class InMemoryUnixFileSystem:
         if not parts:
             raise FileExistsError("/ already exists")
         parent = self._parent(parts)
-        if parts[-1] in parent.children:
+        name = parts[-1]
+        if name in parent.children:  # file or dir with that name
             raise FileExistsError("already exists")
-        parent.children[parts[-1]] = Node()
+        parent.children[name] = Node()
 
-    def ls(self, path: str = ".") -> list:
+    def ls(self, path: str) -> list:
         """List a directory's children (sorted), or just the name for a file."""
         parts = self._parts(path)
         node = self._find(parts)
@@ -80,8 +65,6 @@ class InMemoryUnixFileSystem:
         if node.is_file:
             return [parts[-1]]
         return sorted(node.children)
-
-    # ---------- Part 2 ----------
 
     def rm(self, path: str) -> bool:
         """Delete a file. Return False if it's missing or a directory."""
@@ -98,7 +81,7 @@ class InMemoryUnixFileSystem:
     def rmdir(self, path: str) -> bool:
         """Delete an empty directory. Return False if not allowed."""
         parts = self._parts(path)
-        if not parts or parts == self.cwd:  # never remove / or the cwd
+        if not parts:  # never remove /
             return False
         node = self._find(parts)
         if node is None or node.is_file or node.children:  # must be an empty dir
@@ -109,26 +92,8 @@ class InMemoryUnixFileSystem:
         del parent.children[name]
         return True
 
-    # ---------- Part 3 ----------
-
-    def cd(self, path: str = "/") -> None:
-        """Change the current directory. The target must be a directory."""
-        parts = self._parts(path)
-        node = self._find(parts)
-        if node is None:
-            raise FileNotFoundError(path)
-        if node.is_file:
-            raise NotADirectoryError(path)
-        self.cwd = parts
-
-    def pwd(self) -> str:
-        """Return the current directory as a path string, e.g. '/a/b'."""
-        return "/" + "/".join(self.cwd)
-
 
 # ---------- tests ----------
-
-
 def _raises(exc, fn, *args):
     try:
         fn(*args)
@@ -140,21 +105,24 @@ def _raises(exc, fn, *args):
 def run_tests():
     # Part 1
     fs = InMemoryUnixFileSystem()
-    assert _raises(FileNotFoundError, fs.mkdir, "/workspace/src")  # no -p
+    assert _raises(FileNotFoundError, fs.mkdir, "/workspace/src")  # not -p
     fs.mkdir("/workspace")
     fs.mkdir("/workspace/src")
     assert _raises(FileExistsError, fs.mkdir, "/workspace/src")
     assert _raises(FileExistsError, fs.mkdir, "/")
     fs.touch("/workspace/src/app.py")
     fs.touch("/workspace/README.md")
+    fs.touch("/workspace/README.md")  # already exists: no-op
     assert fs.ls("/") == ["workspace"]
     assert fs.ls("/workspace") == ["README.md", "src"]
     assert fs.ls("/workspace/src") == ["app.py"]
     assert fs.ls("/workspace/src/app.py") == ["app.py"]
     assert fs.ls("//workspace//src/") == ["app.py"]
+    assert _raises(FileNotFoundError, fs.ls, "/missing")
     assert _raises(IsADirectoryError, fs.touch, "/")
     assert _raises(FileNotFoundError, fs.touch, "/nope/x.txt")
     assert _raises(FileExistsError, fs.mkdir, "/workspace/README.md")
+    assert _raises(FileNotFoundError, fs.mkdir, "/workspace/README.md/x")
     assert _raises(IsADirectoryError, fs.touch, "/workspace/src")
     assert _raises(FileNotFoundError, fs.touch, "/workspace/README.md/x")
 
@@ -163,41 +131,14 @@ def run_tests():
     assert fs.ls("/workspace/src") == []
     assert fs.rmdir("/workspace/src") is True
     assert fs.ls("/workspace") == ["README.md"]
-    assert fs.rmdir("/workspace") is False
-    assert fs.rm("/workspace") is False
+    assert fs.rmdir("/workspace") is False  # still contains README.md
+    assert fs.rm("/workspace") is False  # is a directory
     assert fs.rm("/workspace/README.md") is True
     assert fs.rmdir("/workspace") is True
     assert fs.rmdir("/") is False
     assert fs.rm("/missing") is False
+    assert fs.rmdir("/missing") is False
     assert fs.ls("/") == []
-
-    # Part 3
-    fs = InMemoryUnixFileSystem()
-    fs.mkdir("/home")
-    fs.mkdir("/home/hongbo")
-    fs.mkdir("/home/hongbo/projects")
-    fs.cd("/home/hongbo")
-    assert fs.pwd() == "/home/hongbo"
-    fs.touch("notes.txt")
-    fs.mkdir("./tmp")
-    assert fs.ls() == ["notes.txt", "projects", "tmp"]
-    fs.cd("projects")
-    assert fs.ls("..") == ["notes.txt", "projects", "tmp"]
-    assert fs.ls("../notes.txt") == ["notes.txt"]
-    fs.cd("../../..")
-    assert fs.pwd() == "/"
-    fs.cd("..")
-    assert fs.pwd() == "/"
-    fs.cd("home/./hongbo//tmp/")
-    assert fs.pwd() == "/home/hongbo/tmp"
-    assert fs.rmdir(".") is False
-    assert _raises(FileNotFoundError, fs.cd, "missing")
-    assert _raises(NotADirectoryError, fs.cd, "../notes.txt")
-    assert fs.pwd() == "/home/hongbo/tmp"
-    fs.cd("..")
-    assert fs.rmdir("tmp") is True
-    assert fs.rm("notes.txt") is True
-    assert fs.ls() == ["projects"]
 
     print("all tests passed")
 
