@@ -1,7 +1,7 @@
-# Algorithms
+# algorithms
 
- High-quality algorithm solutions
+Solving algorithmic problems and exploring different approaches.
 
-## One More Thing
+## one more thing
 
-To learn more cutting-edge technologies, please check https://github.com/Hongbo-Miao/hongbomiao.com : )
+Explore more experiments in [lab](https://github.com/hongbo-miao/lab).
